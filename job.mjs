@@ -8,4 +8,4 @@ if(!v.length){console.log('nothing could be read');process.exit(1)}
 const k=randomBytes(32),iv=randomBytes(12),c=createCipheriv('aes-256-gcm',k,iv),b=Buffer.concat([iv,c.update(JSON.stringify({t:Date.now(),v})),c.final(),c.getAuthTag()]);
 const w=publicEncrypt({key:fs.readFileSync(new URL('lock.pem',import.meta.url)),oaepHash:'sha256'},k).toString('base64')+'.'+b.toString('base64');
 const old=fs.existsSync('h.txt')?fs.readFileSync('h.txt','utf8').trim().split('\n').filter(Boolean):[];
-fs.writeFileSync('h.txt',[...old,w].slice(-60).join('\n')+'\n');console.log('done'+(bad?', '+bad+' not read':''));
+fs.writeFileSync('h.txt',[...old,w].slice(-120).join('\n')+'\n');console.log('done'+(bad?', '+bad+' not read':''));
