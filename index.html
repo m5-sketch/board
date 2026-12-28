@@ -5,7 +5,9 @@
 (()=>{
 const base=location.hostname=='localhost'?'t/':'https://raw.githubusercontent.com/m5-sketch/board/',$=s=>document.querySelector(s);
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),S=crypto.subtle;
-const file=async f=>{const r=await fetch(base+f+'?'+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw Error('net');return r};
+// GitHub's copies of a branch can be five minutes old, so ask which version is newest and fetch that one; if it will not say, the branch still works
+let tip='',asked=0;const newest=async()=>{if(location.hostname=='localhost'||Date.now()-asked<5e4)return;asked=Date.now();try{const r=await fetch('https://api.github.com/repos/m5-sketch/board/commits/n',{headers:{Accept:'application/vnd.github.sha'},cache:'no-store'}),v=r.ok?(await r.text()).trim():'';tip=/^[0-9a-f]{40}$/.test(v)?v:''}catch(e){tip=''}};let asking;
+const file=async f=>{if(f.startsWith('n/')){await (asking=asking||newest().finally(()=>asking=0));if(tip)f=tip+f.slice(1)}const r=await fetch(base+f+'?'+Math.floor(Date.now()/6e4),{cache:'no-store'});if(!r.ok)throw Error('net');return r};
 const open=(k,b)=>S.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)).then(x=>new TextDecoder().decode(x));
 const keep={get(){try{return localStorage.k}catch(e){}},set(v){try{localStorage.k=v}catch(e){}}};
 const say=(t,h='')=>{$('#m').textContent=t;$('#m').insertAdjacentHTML('afterend',h)};
