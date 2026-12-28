@@ -1,0 +1,26 @@
+name: hourly
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: hourly
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch -q --depth 1 origin h && git show FETCH_HEAD:h.txt > h.txt || true
+          node job.mjs
+          git config user.name hourly
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git checkout -q --orphan next
+          git rm -rq --cached .
+          git add -f h.txt
+          git commit -qm hourly
+          git push -qf origin next:h
+        env:
+          LIST: ${{ secrets.LIST }}
