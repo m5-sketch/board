@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang=en><head><meta charset=utf-8><meta name=robots content="noindex,nofollow"><meta name=referrer content=no-referrer>
 <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=apple-mobile-web-app-capable content=yes><meta name=mobile-web-app-capable content=yes><meta name=apple-mobile-web-app-status-bar-style content=black-translucent><meta name=apple-mobile-web-app-title content=Dashboard><meta name=theme-color content="#15122b"><link rel=apple-touch-icon href=icon.png><link rel=icon href=icon.png><title>Dashboard</title>
 <style>html{background:#15122b;color:#f4f7fb;font:17px/1.5 -apple-system,system-ui,sans-serif}body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;gap:14px;box-sizing:border-box}input,button{font:inherit;color:inherit;background:#ffffff14;border:1px solid #ffffff30;border-radius:14px;padding:12px 16px}p{margin:0;color:#c6c5dc}</style></head>
-<body><p id=m>Opening…</p><script>
+<body><p id=m></p><script>
 (()=>{
 const base=location.hostname=='localhost'?'t/':'https://raw.githubusercontent.com/m5-sketch/board/',$=s=>document.querySelector(s);
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),S=crypto.subtle;
@@ -14,14 +14,19 @@ const open=(k,b)=>S.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)).the
 const keep={get(){try{return localStorage.k}catch(e){}},set(v){try{localStorage.k=v}catch(e){}}};
 const say=(t,h='')=>{$('#m').textContent=t;$('#m').insertAdjacentHTML('afterend',h)};
 let key,priv,page;const lines=new Map();
-const box=async f=>open(key,new Uint8Array(await (await file(f)).arrayBuffer()));
+// the last version stays on this phone, still locked, so the dashboard is there at once and the new numbers roll in on top (Mergim, 30 Dec: "There shouldn't be an opening")
+const put=async(n,b)=>{try{await (await caches.open('page')).put('last-'+n,new Response(b))}catch(e){}},last=async n=>{try{const r=await (await caches.open('page')).match('last-'+n);return r&&new Uint8Array(await r.arrayBuffer())}catch(e){}};
+const box=async f=>{const b=new Uint8Array(await (await file(f)).arrayBuffer()),t=await open(key,b);put(f.slice(2),b);return t};
 // the hourly readings, each one locked on its own
-const hourly=async()=>{try{const t=(await (await file('h/h.txt')).text()).trim().split('\n').filter(Boolean),out=[];for(const l of t){if(!lines.has(l)){const[a,b]=l.split('.'),k=await S.importKey('raw',await S.decrypt('RSA-OAEP',priv,bytes(a)),'AES-GCM',false,['decrypt']);lines.set(l,JSON.parse(await open(k,bytes(b))))}out.push(lines.get(l))}return out}catch(e){return[]}};
+const hourly=async t0=>{try{const t1=t0==null?await (await file('h/h.txt')).text():t0;if(t0==null)put('h',t1);const t=t1.trim().split('\n').filter(Boolean),out=[];for(const l of t){if(!lines.has(l)){const[a,b]=l.split('.'),k=await S.importKey('raw',await S.decrypt('RSA-OAEP',priv,bytes(a)),'AES-GCM',false,['decrypt']);lines.set(l,JSON.parse(await open(k,bytes(b))))}out.push(lines.get(l))}return out}catch(e){return[]}};
 const numbers=async()=>{const[d,h]=await Promise.all([box('n/b'),hourly()]);return page.mix(JSON.parse(d),h)};
 const start=async k=>{try{key=await S.importKey('raw',bytes(k),'AES-GCM',false,['encrypt','decrypt'])}catch(e){throw Error('key')}
-let a;const raw=new Uint8Array(await (await file('n/a')).arrayBuffer());try{a=JSON.parse(await open(key,raw))}catch(e){throw Error('key')}
+let a,b0,h0;try{const[x,y,h]=await Promise.all([last('a'),last('b'),last('h')]);if(x&&y){a=JSON.parse(await open(key,x));b0=JSON.parse(await open(key,y));h0=h?new TextDecoder().decode(h):''}}catch(e){a=0}
+if(!a){say('Opening…');const raw=new Uint8Array(await (await file('n/a')).arrayBuffer());try{a=JSON.parse(await open(key,raw))}catch(e){throw Error('key')}put('a',raw)}
 priv=await S.importKey('pkcs8',bytes(a.priv),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);page={mix:(0,eval)('('+a.mix+')')};mail=a.mail;
-window.BOX={d:await numbers(),fresh:numbers,page:a.v,tip:async()=>{await which();return tip},newer:async()=>JSON.parse(await box('n/a')).v!=a.v,
+window.BOX={d:b0?page.mix(b0,await hourly(h0)):await numbers(),kept:!!b0,fresh:numbers,page:a.v,
+// a new design is fetched and put away here first; the page then switches to it without waiting for the internet
+next:async()=>JSON.parse(await box('n/a')).v,tip:async()=>{await which();return tip},newer:async()=>JSON.parse(await box('n/a')).v!=a.v,
 // a script read out loud, and the way back: an answer is locked here with the same key before it leaves the phone
 sound:async m=>{const b=new Uint8Array(await (await file('s/'+m)).arrayBuffer());return URL.createObjectURL(new Blob([await S.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))],{type:'audio/mp4'}))},
 film:async(m,n,on)=>{const C=await caches.open('films').catch(()=>null),name=i=>base+'v/'+m+'-'+String(i).padStart(2,'0'),got=Array(n);if(C)for(const q of await C.keys())if(!q.url.includes(m+'-'))C.delete(q);let done=0,next=0;
