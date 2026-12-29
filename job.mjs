@@ -2,7 +2,10 @@
 import fs from 'fs';import{publicEncrypt,randomBytes,createCipheriv}from'crypto';
 const list=(process.env.LIST||'').trim().split(',').map(x=>x.split('=')),v=[];let bad=0;
 const un=s=>s.replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
-for(const[ch,id]of list){let t='';for(let i=0;i<5&&!t;i++){if(i)await new Promise(r=>setTimeout(r,4000*i));try{const r=await fetch('https://www.youtube.com/feeds/videos.xml?channel_id='+id);if(r.ok)t=await r.text()}catch(e){}}
+// YouTube's public list fails on and off, sometimes for minutes: keep trying for about 4 minutes, taking turns between a channel's two lists
+const read=async id=>{for(let i=0;i<24;i++){if(i)await new Promise(r=>setTimeout(r,10000));try{const r=await fetch('https://www.youtube.com/feeds/videos.xml?'+(i%2?'playlist_id=UU'+id.slice(2):'channel_id='+id),{signal:AbortSignal.timeout(9000)});if(r.ok){const t=await r.text();if(t.includes('<feed'))return t}}catch(e){}}return''};
+const got=await Promise.all(list.map(([,id])=>read(id)));
+for(const[n,[ch]]of list.entries()){const t=got[n];
 if(!t){bad++;continue}for(const e of t.split('<entry>').slice(1)){const g=p=>(e.match(p)||[])[1];v.push({yt:g(/<yt:videoId>([^<]*)/),ch,t:un(g(/<title>([^<]*)/)||''),out:Date.parse(g(/<published>([^<]*)/)),views:+g(/views="(\d+)"/)||0})}}
 if(!v.length){console.log('nothing could be read');process.exit(1)}
 const k=randomBytes(32),iv=randomBytes(12),c=createCipheriv('aes-256-gcm',k,iv),b=Buffer.concat([iv,c.update(JSON.stringify({t:Date.now(),v})),c.final(),c.getAuthTag()]);
