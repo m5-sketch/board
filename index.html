@@ -16,10 +16,13 @@ const box=async f=>open(key,new Uint8Array(await (await file(f)).arrayBuffer()))
 // the hourly readings, each one locked on its own
 const hourly=async()=>{try{const t=(await (await file('h/h.txt')).text()).trim().split('\n').filter(Boolean),out=[];for(const l of t){if(!lines.has(l)){const[a,b]=l.split('.'),k=await S.importKey('raw',await S.decrypt('RSA-OAEP',priv,bytes(a)),'AES-GCM',false,['decrypt']);lines.set(l,JSON.parse(await open(k,bytes(b))))}out.push(lines.get(l))}return out}catch(e){return[]}};
 const numbers=async()=>{const[d,h]=await Promise.all([box('n/b'),hourly()]);return page.mix(JSON.parse(d),h)};
-const start=async k=>{try{key=await S.importKey('raw',bytes(k),'AES-GCM',false,['decrypt'])}catch(e){throw Error('key')}
+const start=async k=>{try{key=await S.importKey('raw',bytes(k),'AES-GCM',false,['encrypt','decrypt'])}catch(e){throw Error('key')}
 let a;const raw=new Uint8Array(await (await file('n/a')).arrayBuffer());try{a=JSON.parse(await open(key,raw))}catch(e){throw Error('key')}
 priv=await S.importKey('pkcs8',bytes(a.priv),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);page={mix:(0,eval)('('+a.mix+')')};
-window.BOX={d:await numbers(),fresh:numbers,page:a.v,newer:async()=>JSON.parse(await box('n/a')).v!=a.v};keep.set(k);
+window.BOX={d:await numbers(),fresh:numbers,page:a.v,newer:async()=>JSON.parse(await box('n/a')).v!=a.v,
+// a script read out loud, and the way back: an answer is locked here with the same key before it leaves the phone
+sound:async m=>{const b=new Uint8Array(await (await file('s/'+m)).arrayBuffer());return URL.createObjectURL(new Blob([await S.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))],{type:'audio/mp4'}))},
+send:a.mail&&(async(n,u)=>{const iv=crypto.getRandomValues(new Uint8Array(12)),x=new Uint8Array(await S.encrypt({name:'AES-GCM',iv},key,u)),o=new Uint8Array(12+x.length);o.set(iv);o.set(x,12);let t='';for(let i=0;i<o.length;i+=32768)t+=String.fromCharCode(...o.subarray(i,i+32768));const r=await fetch('https://api.github.com/repos/'+a.mail.repo+'/contents/in/'+n,{method:'PUT',headers:{Authorization:'Bearer '+a.mail.token,Accept:'application/vnd.github+json'},body:JSON.stringify({message:'answer',content:btoa(t)})});if(!r.ok)throw Error(r.status)})};keep.set(k);
 document.open();document.write(a.html);document.close()};
 const m=location.hash.match(/k=([\w-]{43})/),k=m?m[1]:keep.get();
 const lost=t=>{say(t,'<input id=i placeholder="Paste your link here" autocomplete=off><button id=b>Open</button>');$('#b').onclick=()=>{const q=$('#i').value.match(/([\w-]{43})\s*$/);if(q){location.hash='k='+q[1];location.reload()}}};
