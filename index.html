@@ -27,6 +27,8 @@ priv=await S.importKey('pkcs8',bytes(a.priv),{name:'RSA-OAEP',hash:'SHA-256'},fa
 window.BOX={d:b0?page.mix(b0,await hourly(h0)):await numbers(),kept:!!b0,fresh:numbers,page:a.v,
 // a new design is fetched and put away here first; the page then switches to it without waiting for the internet
 next:async()=>JSON.parse(await box('n/a')).v,tip:async()=>{await which();return tip},newer:async()=>JSON.parse(await box('n/a')).v!=a.v,
+// what the Mac's processor is doing right now (branch c, asked for directly, so it is never an old copy)
+live:async()=>{const r=await fetch(location.hostname=='localhost'?base+'c/c':'https://api.github.com/repos/m5-sketch/board/contents/c?ref=c',{headers:location.hostname=='localhost'?{}:{Accept:'application/vnd.github.raw',...(mail?{Authorization:'Bearer '+mail.token}:{})},cache:'no-store'});if(!r.ok)throw Error('net');return open(key,new Uint8Array(await r.arrayBuffer()))},
 // a script read out loud, and the way back: an answer is locked here with the same key before it leaves the phone
 sound:async m=>{const b=new Uint8Array(await (await file('s/'+m)).arrayBuffer());return URL.createObjectURL(new Blob([await S.decrypt({name:'AES-GCM',iv:b.slice(0,12)},key,b.slice(12))],{type:'audio/mp4'}))},
 film:async(m,n,on)=>{const C=await caches.open('films').catch(()=>null),name=i=>base+'v/'+m+'-'+String(i).padStart(2,'0'),got=Array(n);if(C)for(const q of await C.keys())if(!q.url.includes(m+'-'))C.delete(q);let done=0,next=0;
