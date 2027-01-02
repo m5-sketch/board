@@ -20,11 +20,12 @@ const put=async(n,b)=>{const w=async()=>(await caches.open('page')).put('last-'+
 const box=async f=>{const b=new Uint8Array(await (await file(f)).arrayBuffer()),t=await open(key,b),p=put(f.slice(2),b);if(f=='n/a')await p;return t};
 // the hourly readings, each one locked on its own
 const hourly=async t0=>{try{const t1=t0==null?await (await file('h/h.txt')).text():t0;if(t0==null)put('h',t1);const t=t1.trim().split('\n').filter(Boolean),out=[];for(const l of t){if(!lines.has(l)){const[a,b]=l.split('.'),k=await S.importKey('raw',await S.decrypt('RSA-OAEP',priv,bytes(a)),'AES-GCM',false,['decrypt']);lines.set(l,JSON.parse(await open(k,bytes(b))))}out.push(lines.get(l))}return out}catch(e){return[]}};
-const numbers=async()=>{const[d,h]=await Promise.all([box('n/b'),hourly()]);return page.mix(JSON.parse(d),h)};
+// the numbers say which page is the newest one; the phone remembers it, so the next opening never starts on an older copy, whatever kept the open page from changing over (3 Jan)
+const numbers=async()=>{const[d,h]=await Promise.all([box('n/b'),hourly()]),j=JSON.parse(d);try{localStorage.want=j.page||''}catch(e){}return page.mix(j,h)};
 const start=async k=>{try{key=await S.importKey('raw',bytes(k),'AES-GCM',false,['encrypt','decrypt'])}catch(e){throw Error('key')}
 let a,b0,h0;try{const[x,y,h]=await Promise.all([last('a'),last('b'),last('h')]);if(x&&y){a=JSON.parse(await open(key,x));b0=JSON.parse(await open(key,y));h0=h?new TextDecoder().decode(h):''}}catch(e){a=0}
-// the page asked for a newer one than the copy on this phone: take that one from the internet
-if(a){let w='';try{w=sessionStorage.nw||''}catch(e){}if(w&&w!=a.v)try{a=JSON.parse(await box('n/a'))}catch(e){}}
+// the copy on this phone is not the newest page, or nobody knows: take it from the internet, and if that takes more than six seconds open the copy after all
+if(a){let w='';try{w=localStorage.want||sessionStorage.nw||''}catch(e){}if(w!=a.v)try{const n=JSON.parse(await Promise.race([box('n/a'),new Promise((_,z)=>setTimeout(()=>z(Error('slow')),6e3))]));if(n.v!=a.v){a=n;if(b0.page!=a.v)b0=0}}catch(e){}}
 if(!a){say('Opening…');const raw=new Uint8Array(await (await file('n/a')).arrayBuffer());try{a=JSON.parse(await open(key,raw))}catch(e){throw Error('key')}put('a',raw)}
 priv=await S.importKey('pkcs8',bytes(a.priv),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);page={mix:(0,eval)('('+a.mix+')')};mail=a.mail;
 window.BOX={d:b0?page.mix(b0,await hourly(h0)):await numbers(),kept:!!b0,fresh:numbers,page:a.v,
