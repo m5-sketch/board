@@ -15,13 +15,16 @@ const keep={get(){try{return localStorage.k}catch(e){}},set(v){try{localStorage.
 const say=(t,h='')=>{$('#m').textContent=t;$('#m').insertAdjacentHTML('afterend',h)};
 let key,priv,page;const lines=new Map();
 // the last version stays on this phone, still locked, so the dashboard is there at once and the new numbers roll in on top (Mergim, 30 Dec: "There shouldn't be an opening")
-const put=async(n,b)=>{try{await (await caches.open('page')).put('last-'+n,new Response(b))}catch(e){}},last=async n=>{try{const r=await (await caches.open('page')).match('last-'+n);return r&&new Uint8Array(await r.arrayBuffer())}catch(e){}};
-const box=async f=>{const b=new Uint8Array(await (await file(f)).arrayBuffer()),t=await open(key,b);put(f.slice(2),b);return t};
+// a phone that is out of room, or that is sent to the next page before the copy is written, kept its old page for ever (3 Jan): a watched film makes room first, and if the copy still can't be kept the old one goes too
+const put=async(n,b)=>{const w=async()=>(await caches.open('page')).put('last-'+n,new Response(b));try{await w()}catch(e){try{await caches.delete('films');await w()}catch(e){try{await (await caches.open('page')).delete('last-'+n)}catch(e){}}}},last=async n=>{try{const r=await (await caches.open('page')).match('last-'+n);return r&&new Uint8Array(await r.arrayBuffer())}catch(e){}};
+const box=async f=>{const b=new Uint8Array(await (await file(f)).arrayBuffer()),t=await open(key,b),p=put(f.slice(2),b);if(f=='n/a')await p;return t};
 // the hourly readings, each one locked on its own
 const hourly=async t0=>{try{const t1=t0==null?await (await file('h/h.txt')).text():t0;if(t0==null)put('h',t1);const t=t1.trim().split('\n').filter(Boolean),out=[];for(const l of t){if(!lines.has(l)){const[a,b]=l.split('.'),k=await S.importKey('raw',await S.decrypt('RSA-OAEP',priv,bytes(a)),'AES-GCM',false,['decrypt']);lines.set(l,JSON.parse(await open(k,bytes(b))))}out.push(lines.get(l))}return out}catch(e){return[]}};
 const numbers=async()=>{const[d,h]=await Promise.all([box('n/b'),hourly()]);return page.mix(JSON.parse(d),h)};
 const start=async k=>{try{key=await S.importKey('raw',bytes(k),'AES-GCM',false,['encrypt','decrypt'])}catch(e){throw Error('key')}
 let a,b0,h0;try{const[x,y,h]=await Promise.all([last('a'),last('b'),last('h')]);if(x&&y){a=JSON.parse(await open(key,x));b0=JSON.parse(await open(key,y));h0=h?new TextDecoder().decode(h):''}}catch(e){a=0}
+// the page asked for a newer one than the copy on this phone: take that one from the internet
+if(a){let w='';try{w=sessionStorage.nw||''}catch(e){}if(w&&w!=a.v)try{a=JSON.parse(await box('n/a'))}catch(e){}}
 if(!a){say('Opening…');const raw=new Uint8Array(await (await file('n/a')).arrayBuffer());try{a=JSON.parse(await open(key,raw))}catch(e){throw Error('key')}put('a',raw)}
 priv=await S.importKey('pkcs8',bytes(a.priv),{name:'RSA-OAEP',hash:'SHA-256'},false,['decrypt']);page={mix:(0,eval)('('+a.mix+')')};mail=a.mail;
 window.BOX={d:b0?page.mix(b0,await hourly(h0)):await numbers(),kept:!!b0,fresh:numbers,page:a.v,
